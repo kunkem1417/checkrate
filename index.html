@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kho hàng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050a14; --card:#0c1527; --line:#1b2a45; --ink:#f2f6fc; --muted:#8fa0ba;
+    --blue:#3b8cff; --blue-ink:#04101f; --out:#ff7b72; --ok:#4cc38a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Be Vietnam Pro",system-ui,sans-serif;line-height:1.45}
+  main{max-width:820px;margin:0 auto;padding:28px 20px 64px}
+
+  /* Đầu trang */
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:44px;height:44px;border-radius:50%;border:2px solid var(--blue);display:grid;place-items:center;font-weight:800;color:var(--blue);background:#07111f}
+  .brand h1{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:-.01em}
+  .links{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{font-size:.72rem;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:#07111f;border-radius:6px;padding:7px 10px}
+  a.pill:hover{border-color:var(--blue)}
+
+  .tabs{margin:22px 0 20px;border-bottom:1px solid var(--line)}
+  .tab{display:inline-block;padding:10px 8px;font-weight:700;font-size:.9rem;border-bottom:2px solid var(--blue)}
+
+  .head{margin-bottom:14px}
+  .head h2{margin:0;font-size:1.15rem;font-weight:800}
+  .head small{color:var(--muted);font-size:.8rem}
+
+  /* Chọn loại hàng */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .chip{font:inherit;font-size:.85rem;font-weight:700;color:var(--ink);background:#07111f;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+  .chip.on{background:var(--blue);border-color:var(--blue);color:var(--blue-ink)}
+  .chip.dim:not(.on){opacity:.55}
+  .chip:focus-visible,.buy:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+  /* Khu chi tiết: trái = biểu đồ, phải = số liệu */
+  .detail{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;align-items:stretch}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .panel h3{margin:0;font-size:.95rem;font-weight:700}
+  .panel .sub{color:var(--muted);font-size:.75rem;margin-bottom:8px}
+  #chart svg{width:100%;height:auto;display:block}
+  #chart .note{color:var(--muted);text-align:center;padding:60px 0;font-size:.9rem}
+
+  .info{display:flex;flex-direction:column;gap:4px}
+  .pname{font-size:1.35rem;font-weight:800;letter-spacing:-.01em;word-break:break-word}
+  .badge{align-self:flex-start;font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:#000;color:var(--ok);border-radius:999px;padding:4px 9px;margin-bottom:10px}
+  .badge.out{color:var(--out)}
+  .lbl{color:var(--muted);font-size:.75rem;margin-top:8px}
+  .big{font-size:2.2rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;letter-spacing:-.02em;word-break:break-word}
+  .big.zero{color:var(--out)}
+  .big.rate{color:var(--blue);font-size:1.7rem}
+  .status{font-size:1.4rem;font-weight:800;color:var(--ok)}
+  .status.off{color:var(--out)}
+  .buy{margin-top:auto;padding-top:0;display:block;text-align:center;font:inherit;font-weight:700;text-decoration:none;background:var(--blue);color:var(--blue-ink);border-radius:8px;padding:11px 20px}
+  .buy.off{background:#16233b;color:var(--muted);pointer-events:none}
+  .spacer{flex:1;min-height:14px}
+
+  .msg{padding:36px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+  .msg.err{color:var(--out)}
+  @media (max-width:620px){
+    .detail{grid-template-columns:1fr}
+    .info{order:-1}
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="brand">
+      <div class="logo" id="logo">S</div>
+      <h1 id="shopName">Shop</h1>
+    </div>
+    <div class="links" id="links"></div>
+  </div>
+
+  <nav class="tabs"><span class="tab">Hàng tồn kho</span></nav>
+
+  <div class="head">
+    <h2>Chọn loại hàng</h2>
+    <small id="count"></small>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div id="empty" class="msg">Đang tải…</div>
+
+  <section class="detail" id="detail" hidden>
+    <div class="panel">
+      <h3>Tồn kho 7 ngày gần nhất</h3>
+      <div class="sub">Tự động cập nhật</div>
+      <div id="chart"></div>
+    </div>
+    <div class="panel info" id="info"></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const db = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
+const fmt = new Intl.NumberFormat('vi-VN');
+const $ = id => document.getElementById(id);
+let items = [], settings = {}, selectedId = null, chartTimer = null, chartToken = 0;
+
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const safeUrl = u => /^https?:\/\//i.test((u || '').trim()) ? u.trim() : '';
+const buyUrl = () => safeUrl(settings.contact_url) || safeUrl(settings.telegram_url) || safeUrl(settings.discord_url);
+const selected = () => items.find(p => p.id === selectedId) || null;
+
+/* ---------- Đầu trang (cài đặt lấy từ trang admin) ---------- */
+function applySettings(){
+  const name = (settings.shop_name || '').trim() || 'Shop';
+  document.title = name + ' - Kho hàng';
+  $('shopName').textContent = name;
+  $('logo').textContent = name.charAt(0).toUpperCase();
+  const box = $('links');
+  box.replaceChildren();
+  if ((settings.exchange_rate || '').trim()) box.append(el('span','pill','Tỷ giá: ' + settings.exchange_rate.trim()));
+  [['Discord','discord_url'],['Telegram','telegram_url']].forEach(([t,k]) => {
+    const u = safeUrl(settings[k]);
+    if (!u) return;
+    const a = el('a','pill',t); a.href = u; a.target = '_blank'; a.rel = 'noopener'; box.append(a);
+  });
+}
+
+/* ---------- Chọn loại hàng + số liệu bên phải ---------- */
+function buildChips(){
+  const box = $('chips');
+  box.replaceChildren();
+  items.forEach(p => {
+    const c = el('button','chip' + (p.id === selectedId ? ' on' : '') + (p.stock <= 0 ? ' dim' : ''), p.name);
+    c.type = 'button';
+    c.onclick = () => {
+      selectedId = p.id;
+      buildChips(); renderInfo();
+      $('chart').replaceChildren(el('div','note','Đang tải biểu đồ…'));
+      refreshChart();
+    };
+    box.append(c);
+  });
+}
+
+function renderInfo(){
+  const p = selected();
+  const box = $('info');
+  box.replaceChildren();
+  if (!p) return;
+  const out = p.stock <= 0;
+  box.append(el('div','pname',p.name));
+  box.append(el('div','lbl','Số ' + p.name + ' tồn kho:'));
+  box.append(el('div','big' + (out ? ' zero' : ''), fmt.format(Math.max(p.stock,0))));
+  box.append(el('div','lbl','Rate:'));
+  box.append(el('div','big rate', p.rate || '—'));
+  box.append(el('div','lbl','Trạng thái:'));
+  box.append(el('div','status' + (out ? ' off' : ''), out ? 'Không bán' : 'Đang bán'));
+  box.append(el('div','spacer'));
+  const link = buyUrl();
+  let buy;
+  if (!out && link){ buy = el('a','buy','Mua'); buy.href = link; buy.target = '_blank'; buy.rel = 'noopener'; }
+  else { buy = el('span','buy off', out ? 'Không bán' : 'Mua'); }
+  box.append(buy);
+}
+
+/* ---------- Biểu đồ 7 ngày ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs, text){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const pad = n => String(n).padStart(2,'0');
+function short(v){
+  if (v >= 1e6) return (v/1e6).toFixed(1).replace(/\.0$/,'').replace('.',',') + 'M';
+  if (v >= 1000) return (v/1000).toFixed(1).replace(/\.0$/,'').replace('.',',') + 'k';
+  return String(Math.round(v));
+}
+function niceStep(x){
+  if (!(x > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+const pointLabel = v => v >= 1e5 ? short(v) : fmt.format(v);
+
+function drawChart(days){
+  const W = 440, H = 260, L = 50, R = 28, T = 28, B = 34;
+  const vals = days.filter(d => d.v !== null).map(d => d.v);
+  if (!vals.length){ $('chart').replaceChildren(el('div','note','Chưa có dữ liệu.')); return; }
+
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const step = Math.max(hi >= 1000 ? 1000 : 1, niceStep((hi - lo) / 5));
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  for (let g = 0; g < 4 && (hi - lo) / step < 3; g++){
+    hi += step;
+    if ((hi - lo) / step < 3 && lo - step >= 0) lo -= step;
+  }
+  const ticks = [];
+  for (let v = lo; v <= hi + step / 1000; v += step) ticks.push(v);
+  const x = i => L + i * (W - L - R) / 6;
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const base = H - B;
+
+  const svg = S('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Biểu đồ tồn kho 7 ngày gần nhất' });
+
+  for (const v of ticks){
+    const yy = y(v);
+    svg.append(S('line', { x1: L, x2: W - R + 6, y1: yy, y2: yy, stroke: 'var(--line)', 'stroke-width': 1 }));
+    svg.append(S('text', { x: L - 8, y: yy + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' }, short(v)));
+  }
+  days.forEach((d, i) => {
+    svg.append(S('text', { x: x(i), y: H - 12, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, d.label));
+  });
+
+  // nối các điểm liên tiếp (bỏ qua ngày chưa có dữ liệu)
+  const runs = []; let cur = [];
+  days.forEach((d, i) => {
+    if (d.v === null){ if (cur.length) runs.push(cur); cur = []; }
+    else cur.push([x(i), y(d.v)]);
+  });
+  if (cur.length) runs.push(cur);
+  runs.forEach(r => {
+    if (r.length < 2) return;
+    const line = r.map(p => p[0] + ',' + p[1]).join(' ');
+    svg.append(S('polygon', { points: r[0][0] + ',' + base + ' ' + line + ' ' + r[r.length-1][0] + ',' + base, fill: 'var(--blue)', opacity: .15 }));
+    svg.append(S('polyline', { points: line, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  });
+
+  days.forEach((d, i) => {
+    if (d.v === null) return;
+    svg.append(S('circle', { cx: x(i), cy: y(d.v), r: i === 6 ? 5 : 3.5, fill: i === 6 ? 'var(--blue)' : 'var(--card)', stroke: 'var(--blue)', 'stroke-width': 2 }));
+    svg.append(S('text', { x: x(i), y: y(d.v) - 10, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--ink)' }, pointLabel(d.v)));
+  });
+
+  $('chart').replaceChildren(svg);
+}
+
+async function refreshChart(){
+  const p = selected();
+  if (!p) return;
+  const token = ++chartToken;
+  const start = new Date(); start.setHours(0,0,0,0); start.setDate(start.getDate() - 6);
+  const iso = start.toISOString();
+
+  const [inWin, before] = await Promise.all([
+    db.from('stock_history').select('stock,recorded_at').eq('product_id', p.id).gte('recorded_at', iso).order('recorded_at', { ascending: false }).limit(1000),
+    db.from('stock_history').select('stock,recorded_at').eq('product_id', p.id).lt('recorded_at', iso).order('recorded_at', { ascending: false }).limit(1)
+  ]);
+  if (token !== chartToken) return;
+  if (inWin.error || before.error){
+    console.error(inWin.error || before.error);
+    $('chart').replaceChildren(el('div','note','Không tải được biểu đồ.'));
+    return;
+  }
+  const rows = [...(before.data || []), ...inWin.data.slice().reverse()];
+
+  const days = [];
+  for (let i = 0; i < 7; i++){
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const end = new Date(d); end.setDate(d.getDate() + 1);
+    let v = null;
+    for (const r of rows){ if (new Date(r.recorded_at) < end) v = r.stock; else break; }
+    if (i === 6) v = p.stock;           // hôm nay = số tồn hiện tại
+    days.push({ label: pad(d.getDate()) + '/' + pad(d.getMonth() + 1), v });
+  }
+  drawChart(days);
+}
+function scheduleChart(){ clearTimeout(chartTimer); chartTimer = setTimeout(refreshChart, 300); }
+
+/* ---------- Tải dữ liệu ---------- */
+async function loadItems(){
+  const { data, error } = await db.from('products').select('*').order('sort_order').order('name');
+  if (error){
+    $('empty').hidden = false; $('empty').className = 'msg err';
+    $('empty').textContent = 'Không tải được dữ liệu. Vui lòng thử lại sau.';
+    console.error(error); return;
+  }
+  items = data;
+  $('count').textContent = items.length + ' loại hàng';
+  if (!items.length){
+    $('detail').hidden = true; $('chips').replaceChildren();
+    $('empty').hidden = false; $('empty').className = 'msg'; $('empty').textContent = 'Chưa có mặt hàng nào.';
+    return;
+  }
+  if (!selected()) selectedId = items[0].id;
+  $('empty').hidden = true; $('detail').hidden = false;
+  buildChips(); renderInfo(); scheduleChart();
+}
+
+async function loadSettings(){
+  const { data, error } = await db.from('settings').select('key,value');
+  if (error){ console.error(error); return; }
+  settings = Object.fromEntries(data.map(r => [r.key, r.value]));
+  applySettings(); renderInfo();
+}
+
+loadSettings();
+loadItems();
+db.channel('shop-live')
+  .on('postgres_changes', { event:'*', schema:'public', table:'products' }, loadItems)
+  .on('postgres_changes', { event:'*', schema:'public', table:'settings' }, loadSettings)
+  .on('postgres_changes', { event:'*', schema:'public', table:'stock_history' }, scheduleChart)
+  .subscribe();
+setInterval(loadItems, 60000);   // dự phòng nếu mất kết nối realtime
+</script>
+</body>
+</html>
